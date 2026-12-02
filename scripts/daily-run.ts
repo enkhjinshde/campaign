@@ -1,10 +1,10 @@
-// Runs the daily collection from the command line.
-//   npm run daily                     collect, label and save
-//   npm run daily -- --dry-run        show what would be collected; no AI calls, nothing saved
+// Runs collection from the command line: YouTube + news sites -> label queue.
+//   npm run daily                     collect and queue
+//   npm run daily -- --dry-run        show what would be collected; nothing queued
 //   npm run daily -- --since=2026-11-25T00:00:00Z
 //   npm run daily -- --sources=news   only one source (news, youtube)
 import { pool } from "../src/lib/db";
-import { runDaily } from "../src/lib/daily/run";
+import { runCollection } from "../src/lib/daily/run";
 import { newsSource } from "../src/lib/daily/sources/news";
 import { youtubeSource } from "../src/lib/daily/sources/youtube";
 
@@ -29,7 +29,8 @@ if (since && Number.isNaN(since.getTime())) throw new Error(`--since is not a da
 
 async function main() {
   try {
-    const result = await runDaily({ dryRun: args["dry-run"] === "true", since, sources });
+    const result = await runCollection({ dryRun: args["dry-run"] === "true", since, sources });
+    if (!args["dry-run"]) console.log("\nNext: label the queue in Claude Code with /label-queue (or npm run queue:status).");
     if (result.errors.length) console.log(`\n${result.errors.length} problem(s):\n- ${result.errors.join("\n- ")}`);
     process.exitCode = result.complete ? 0 : 1;
   } finally {

@@ -94,34 +94,43 @@ readings, which Facebook rarely shows. Texts shorter than five words are never f
 
 ## Daily run (YouTube and news sites)
 
-`src/lib/daily/` collects, labels and saves, every 6 hours (`/api/cron/daily`, vercel.json):
+Two steps: **collection** is automatic code; **labelling** is done by Claude Code with your
+Claude subscription (no AI API key, no per-token bill).
 
-1. **Collect.** News: RSS feeds in `NEWS_FEEDS` (default ikon.mn), kept when an article names a
-   tracked person. YouTube (needs `YOUTUBE_API_KEY`): a search per tracked person, uploads from
-   their channels in `channel`, every comment and reply, and new comments on videos from the
-   last 3 days.
-2. **Skip what is stored.** Items already saved are not labelled again; only their new comments are.
-3. **Label** through the Vercel AI Gateway (`AI_GATEWAY_API_KEY` locally; automatic on Vercel).
-   Each item: who it is about, tone toward each, summary, and its story (an existing one when it
-   is the same event or claim). Comments in batches of 50: tone and one of the six labels.
-   Items not really about anyone tracked are dropped. Rumours always start as `unverified`.
-4. **Save** through `ingest()`, so all the intake rules apply.
+**1. Collect** (`src/lib/daily/run.ts`): every 6 hours via `/api/cron/daily`, or `npm run daily`.
+News: RSS feeds in `NEWS_FEEDS` (default ikon.mn), kept when an article names a tracked person.
+YouTube (needs `YOUTUBE_API_KEY`): searches for the tracked people (5 per search), uploads from
+their channels in `channel`, every comment and reply, and new comments on videos of the last
+3 days. Everything goes into `label_queue`; nothing already saved or queued is added twice.
+Account ids are scrambled before they enter the queue; only public publishers keep a name
+(news outlets, YouTube channels with 1,000+ subscribers or a tracked person's own channel).
 
-Names: a news outlet keeps its name; a YouTube channel keeps it only with 1,000+ subscribers
-or when it is a tracked person's own channel. Everyone else is a scrambled id.
-
-Each run is logged in `collection_run`. The next run starts where the last *complete* run
-started, so a run cut short (time limit, a source down, no AI key) leaves no gap.
+**2. Label** (`.claude/skills/label-queue`): in Claude Code type `/label-queue`, or run
+`./scripts/label-with-claude.sh` (unattended, `claude -p`). The session repeats:
+`npm run queue:next` (claims up to 10 items and 300 comments, writes `.label-work/<id>.json`
+with the rules, people and recent stories) -> labels -> `npm run queue:save -- <answers>`.
+Save checks the answers, stores them through `ingest()`, keeps comments that did not fit in
+the batch queued, and remembers items judged not about anyone so they are not labelled again.
 
 ```bash
-npm run daily -- --dry-run          # what would be collected; no AI calls, nothing saved
-npm run daily                       # collect, label, save
-npm run daily -- --sources=news --since=2026-11-25T00:00:00Z
-npm run test:daily                  # mock model, real database
+npm run daily -- --dry-run          # what would be collected; nothing queued
+npm run daily                       # collect into the queue
+npm run queue:status                # what is waiting
+./scripts/label-with-claude.sh      # label it all, unattended
+npm run test:daily                  # tests (real database, no keys)
 ```
 
-Names are matched with case endings allowed (Хүрэлсүх, Хүрэлсүхийн, Хүрэлсүхэд). Put every
-common spelling in `person.aliases`, including initials (У.Хүрэлсүх) and Latin spellings.
+To label on a schedule, add to `crontab -e` (your Mac must be on):
+`45 */6 * * * /full/path/to/scripts/label-with-claude.sh >> /tmp/label-queue.log 2>&1`
+
+In production the collection cron writes to the production database, so run the labeller
+with `DATABASE_URL` pointing there (the Supabase pooler URL).
+
+Names are matched with case endings allowed (Хүрэлсүх, Хүрэлсүхийн, Хүрэлсүхэд) and with or
+without a space after an initial. List common given names only with their initial
+(Ж.Энхбаяр); add a bare name to `aliases` only when it is distinctive. The people of the
+presidential race are in `db/races/president-2027.json`; load or update them with
+`npm run race:add -- db/races/president-2027.json`.
 
 ## Deploy on Vercel
 

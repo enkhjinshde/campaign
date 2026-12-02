@@ -13,12 +13,15 @@
     "test:isolation": "node tests/isolation.test.mjs",
     "daily": "tsx --env-file-if-exists=.env.local scripts/daily-run.ts",
     "test:daily": "tsx --env-file-if-exists=.env.local --test tests/daily.test.ts",
-    "race:add": "node --env-file-if-exists=.env.local scripts/add-race.mjs"
+    "race:add": "node --env-file-if-exists=.env.local scripts/add-race.mjs",
+    "queue:status": "tsx --env-file-if-exists=.env.local scripts/queue.ts status",
+    "queue:next": "tsx --env-file-if-exists=.env.local scripts/queue.ts next",
+    "queue:save": "tsx --env-file-if-exists=.env.local scripts/queue.ts save",
+    "queue:release": "tsx --env-file-if-exists=.env.local scripts/queue.ts release"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.0",
-    "ai": "^7.0.187",
     "next": "^15.1.0",
     "pg": "^8.13.1",
     "react": "^19.0.0",

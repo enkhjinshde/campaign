@@ -5,3 +5,8 @@ node_modules
 next-env.d.ts
 .vercel
 *.tsbuildinfo
+.env*
+.label-work
+supabase-ca.crt
+*.crt
+.env.production.local

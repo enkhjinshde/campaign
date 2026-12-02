@@ -13,7 +13,9 @@ const STATUSES = ["unverified", "confirmed_true", "confirmed_false", "misleading
 
 export type IngestAuthor = {
   /** The platform's own id or handle. Scrambled before storage; never stored as given. */
-  id: string;
+  id?: string;
+  /** Already scrambled id (accountKey). Used by the daily run's queue instead of `id`. */
+  key?: string;
   /** Kept only when `public` is true (outlet, page, politician, journalist). */
   name?: string;
   public?: boolean;
@@ -98,6 +100,13 @@ export function validate(body: unknown): string | null {
   return null;
 }
 
+/** The scrambled id of an author: given directly, or made from the platform id. */
+function authorKey(platform: string, author: IngestAuthor): string {
+  if (author.key) return author.key;
+  if (!author.id) throw new Error("an author needs an id or a key");
+  return accountKey(platform, author.id);
+}
+
 async function upsertAccount(db: PoolClient, platform: string, author: IngestAuthor): Promise<string> {
   const isPublic = author.public === true;
   const p = author.profile;
@@ -118,7 +127,7 @@ async function upsertAccount(db: PoolClient, platform: string, author: IngestAut
      returning id`,
     [
       platform,
-      accountKey(platform, author.id),
+      authorKey(platform, author),
       isPublic,
       isPublic ? (author.name ?? null) : null, // a private person's name never reaches the database
       author.type ?? null,
@@ -239,7 +248,7 @@ export async function ingest(items: IngestItem[]): Promise<IngestResult> {
 
       for (const c of it.comments ?? []) {
         const commenter = await upsertAccount(db, it.platform, c.author);
-        const key = commentKey(it.url ?? itemId, accountKey(it.platform, c.author.id), c.published_at, c.text);
+        const key = commentKey(it.url ?? itemId, authorKey(it.platform, c.author), c.published_at, c.text);
         const made = await db.query(
           `insert into comment (item_id, account_id, key_hash, text_original, published_at, likes, label, text_hash)
            values ($1, $2, $3, $4, $5, $6, $7, $8)

@@ -39,6 +39,17 @@ export type RawItem = {
   matched: string[];
 };
 
+// ───────────── Queue (what is stored while waiting for labels) ─────────────
+
+/** A comment with its author already scrambled (accountKey). */
+export type QueuedComment = { authorKey: string; text: string; publishedAt: string; likes?: number };
+
+/** A RawItem made safe to store: scrambled author key, name only for public publishers. */
+export type QueuedItem = Omit<RawItem, "author" | "comments"> & {
+  author: { key: string; name: string | null; type: string; public: boolean };
+  comments: QueuedComment[];
+};
+
 export type Source = {
   name: string;
   /** Returns null when the source is not configured (for example no API key). */
