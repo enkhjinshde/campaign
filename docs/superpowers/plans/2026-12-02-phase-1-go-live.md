@@ -4,7 +4,7 @@
 
 **Goal:** Run the app on Vercel against the Supabase database, with collection every 6 hours, labelling every 6 hours from the owner's Mac, and an operator page that shows it all works.
 
-**Architecture:** One database-config module used by every entry point fixes the Supabase SSL failure. An operator-only `/admin` page reads `collection_run`, `label_queue` and per-person counts. An env checker and a launchd schedule make the owner's setup steps verifiable. Task 5 is the live rollout.
+**Architecture:** Local development and production share the Supabase database (owner's decision, 2 Dec): `.env.local` points at Supabase, so the local app, `npm run daily` and `/label-queue` use the real data. Tests and the demo seed use a local Postgres through `TEST_DATABASE_URL` and refuse a remote database. One database-config module used by every entry point fixes the Supabase SSL failure. An operator-only `/admin` page reads `collection_run`, `label_queue` and per-person counts. An env checker and a launchd schedule make the owner's setup steps verifiable. Task 5 is the live rollout.
 
 **Tech Stack:** Next.js 15 App Router, TypeScript, `pg` 8, Postgres 17 (Supabase) / 16 (local), `node:test` via `tsx`, macOS launchd, Claude Code CLI (`claude -p`).
 
@@ -14,6 +14,7 @@
 
 - Pages read private data only through `withTenant()`; `adminQuery()` only for membership checks, collectors, the label queue and the operator page.
 - Never store or print a secret, a raw platform account id, or a private person's name.
+- Tests, `db:seed` and anything that deletes test rows run only against a local database (`TEST_DATABASE_URL`); they refuse a remote host. Real data lives only in Supabase.
 - No AI API key and no new paid service. Labelling runs through `claude -p` on the owner's Claude subscription.
 - Remote database connections are encrypted and verify the server certificate. Skipping verification is allowed only with an explicit `DATABASE_SSL=no-verify`, and it prints a warning.
 - Node 22+ (installed: 24). Tests: `npm run test:daily`, `npm run test:isolation`, and new `tests/*.test.ts` run with `tsx --test`.
@@ -39,6 +40,7 @@
 
 **Interfaces:**
 - Produces: `pgConfig(env?: Record<string, string | undefined>): { connectionString: string; ssl?: { ca?: string; rejectUnauthorized: boolean } }`
+- Produces: `testPgConfig(env?): { connectionString: string }`: uses `TEST_DATABASE_URL` (default `postgresql://localhost:5432/campaign_listening`) and throws `Tests only run against a local database` for a non-local host. Used by `tests/*`, `db/seed.mjs` and `npm run db:migrate:test`.
 
 - [ ] **Step 1: Write the failing tests** in `tests/pg-config.test.ts`
 
@@ -59,6 +61,10 @@ test("decodes escaped newlines", () =>
   assert.equal(pgConfig({ DATABASE_URL: REMOTE, DATABASE_CA_CERT: PEM.replaceAll("\n", "\\n") }).ssl?.ca, PEM));
 test("accepts CRLF", () =>
   assert.equal(pgConfig({ DATABASE_URL: REMOTE, DATABASE_CA_CERT: PEM.replaceAll("\n", "\r\n") }).ssl?.ca, PEM));
+test("tests refuse a remote database", () =>
+  assert.throws(() => testPgConfig({ TEST_DATABASE_URL: REMOTE }), /local database/));
+test("tests default to the local database", () =>
+  assert.equal(testPgConfig({ DATABASE_URL: REMOTE }).connectionString, "postgresql://localhost:5432/campaign_listening"));
 test("explicit no-verify", () =>
   assert.deepEqual(pgConfig({ DATABASE_URL: REMOTE, DATABASE_SSL: "no-verify" }).ssl, { rejectUnauthorized: false }));
 ```
@@ -72,9 +78,10 @@ test("explicit no-verify", () =>
   - Otherwise: delete the `sslmode` and `uselibpqcompat` search params (the `ssl` object decides). Use `DATABASE_CA_CERT` with `\\n` → `\n` and `\r\n` → `\n`. With `DATABASE_SSL=no-verify`, write one `console.warn` line. With neither, throw: `Remote database needs DATABASE_CA_CERT (Supabase → Project Settings → Database → SSL certificate) or DATABASE_SSL=no-verify`.
   - Also accept `DATABASE_CA_CERT_FILE` (a path, read with `readFileSync`) so local runs can point at `supabase-ca.crt`.
 
-- [ ] **Step 4: Use it everywhere.** Each `new Pool({ connectionString: process.env.DATABASE_URL, ... })` / `new pg.Client(...)` in the five files listed becomes `new Pool({ ...pgConfig(), max: N })` / `new pg.Client(pgConfig())`.
+- [ ] **Step 4: Use it everywhere.** `src/lib/db.ts`, `scripts/migrate.mjs` and `scripts/add-race.mjs` use `pgConfig()`. `db/seed.mjs` and `tests/isolation.test.mjs` use `testPgConfig()`. `src/lib/db.ts` picks `testPgConfig()` when `process.env.TEST_RUN === "1"`, which `test:daily` and `test:unit` set (e.g. `TEST_RUN=1 tsx ...`). `scripts/migrate.mjs` takes `--test` to migrate the local test database; add `"db:migrate:test": "node scripts/migrate.mjs --test"` and run it before every `db:migrate` that targets Supabase.
 
-- [ ] **Step 5: Run** `npx tsx --test tests/pg-config.test.ts && npm run test:daily && set -a && . ./.env.local && set +a && npm run test:isolation`. Expected: all pass, `All isolation checks passed`.
+- [ ] **Step 5: Run** `npx tsx --test tests/pg-config.test.ts && npm run test:daily && npm run test:isolation`. Expected: all pass, `All isolation checks passed`. Then set `TEST_DATABASE_URL` to a remote URL and run `npm run test:daily`; expected: it refuses before any query.
+- [ ] **Step 5b: Switch `.env.local` to Supabase** (after personal task 2): `DATABASE_URL` = the Supabase pooler URL, `DATABASE_CA_CERT_FILE=supabase-ca.crt`, `TEST_DATABASE_URL=postgresql://localhost:5432/campaign_listening`. Run `npm run db:migrate:test && npm run db:migrate`. Expected: Supabase gets migrations 001–007.
 
 - [ ] **Step 6: Commit** `feat: one database config with verified SSL for Supabase`
 
@@ -138,13 +145,13 @@ test("explicit no-verify", () =>
 
 **Files:**
 - Create: `scripts/label-schedule.sh` (`print` | `install` | `uninstall` | `status`)
-- Modify: `scripts/label-with-claude.sh`: when `LABEL_ENV` names a file, export its variables before starting `claude`. Process variables win over `--env-file-if-exists=.env.local`, so this points the queue at production.
+- No change to `scripts/label-with-claude.sh`: `.env.local` already points at Supabase (Task 1 step 5b), so the labeller writes to the real data.
 
 **Interfaces:**
 - Produces:
   - **Agent file:** a LaunchAgent at `~/Library/LaunchAgents/mn.campaign-listening.label.plist`, label `mn.campaign-listening.label`.
   - **What it runs:** `ProgramArguments` = the absolute path of `scripts/label-with-claude.sh`.
-  - **Environment:** `PATH` (captured at install), `LABEL_ENV` (default `.env.production.local`).
+  - **Environment:** `PATH` (captured at install).
   - **When:** `StartCalendarInterval` at minute 45 of hours 0, 6, 12 and 18 local time.
   - **Logs:** `StandardOutPath` / `StandardErrorPath` = `~/Library/Logs/campaign-listening-label.log`.
 
@@ -160,7 +167,7 @@ test("explicit no-verify", () =>
 - Modify: `README.md` "Deploy on Vercel" (the exact steps below), `personal-tasks.md` (tick finished items)
 
 - [ ] **Step 1: Settings.** `vercel env pull .env.production.local --environment=production`, then `npm run check:env -- --file=.env.production.local --target=production`. Expected: no `fail` lines.
-- [ ] **Step 2: Database.** `set -a; . ./.env.production.local; set +a; npm run db:migrate`. Expected: `applied 001…007` (or later).
+- [ ] **Step 2: Database.** Already migrated in Task 1 step 5b; run `npm run db:migrate` again. Expected: nothing new to apply.
   Then:
   ```sql
   select relname from pg_class
@@ -170,5 +177,5 @@ test("explicit no-verify", () =>
 - [ ] **Step 3: People.** `npm run race:add -- db/races/president-2027.json <owner's Supabase user id>`. Put the same id in `OPERATOR_USER_IDS` in Vercel.
 - [ ] **Step 4: Deploy and check.** `git push`. Vercel builds `main`. Sign in by email link and open `/t/president-2027`. Expected: the page loads, which proves `withTenant()` works through the pooler on port 6543. Open `/admin`; expected: the operator page.
 - [ ] **Step 5: First collection.** `curl -H "Authorization: Bearer $CRON_SECRET" https://<prod>/api/cron/daily`. Expected: JSON with `"complete":true`, then a new row on `/admin`.
-- [ ] **Step 6: First labelling.** `LABEL_ENV=.env.production.local ./scripts/label-with-claude.sh`. Expected: `SAVED` lines or `QUEUE EMPTY`, and the "Saved in the last 24 hours" counts on `/admin` go up.
+- [ ] **Step 6: First labelling.** `./scripts/label-with-claude.sh`. Expected: `SAVED` lines or `QUEUE EMPTY`, and the "Saved in the last 24 hours" counts on `/admin` go up.
 - [ ] **Step 7: Commit** `docs: go-live steps` and push.

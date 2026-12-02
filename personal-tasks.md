@@ -21,8 +21,9 @@ or password into the chat; put it in `.env.local` or in Vercel → Settings → 
 - [ ] **2. Supabase SSL certificate** — **Free.** The database connection fails without it
   (checked 2 Dec: "self-signed certificate in certificate chain").
   Supabase dashboard → Project Settings → Database → **SSL Configuration** → Download certificate.
-  Save the file in the project folder as `supabase-ca.crt` (it is git-ignored) and tell Claude;
-  Claude puts it into the env settings.
+  Save the file in the project folder as `supabase-ca.crt` (it is git-ignored) and tell Claude.
+  Claude then points your laptop at Supabase too, so local and production share the same data
+  (tests keep using the local database, so they never touch real data).
 
 - [ ] **3. Check the candidate spellings** in [db/races/president-2027.json](db/races/president-2027.json).
   Every Cyrillic name and initial (especially Л.Гантөмөр, О.Цогтгэрэл, Д.Одхүү), and any other
@@ -44,7 +45,8 @@ or password into the chat; put it in `.env.local` or in Vercel → Settings → 
   `enkhjinshde/campaign`, production branch `main`. Then every push deploys.
 
 - [ ] **7. Supabase Auth** — Authentication → URL Configuration: Site URL = your Vercel
-  production URL; add `<that URL>/auth/callback` to Redirect URLs. Sign-in is by email link.
+  production URL; add `<that URL>/auth/callback` **and** `http://localhost:3006/auth/callback`
+  to Redirect URLs (your laptop uses the same database and logins). Sign-in is by email link.
 
 - [ ] **8. Allow the labelling schedule on your Mac** — say yes when Claude asks to install it.
   It runs Claude Code every 6 hours with your **Claude subscription (already paid, no extra cost)**.
