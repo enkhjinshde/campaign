@@ -92,6 +92,37 @@ readings, which Facebook rarely shows. Texts shorter than five words are never f
 2. Insert a `tenant`, then `tracked_person` rows: one `subject`, the rest `opponent`.
 3. Invite the user in Supabase Auth, then insert a `membership` row with their user id.
 
+## Daily run (YouTube and news sites)
+
+`src/lib/daily/` collects, labels and saves, every 6 hours (`/api/cron/daily`, vercel.json):
+
+1. **Collect.** News: RSS feeds in `NEWS_FEEDS` (default ikon.mn), kept when an article names a
+   tracked person. YouTube (needs `YOUTUBE_API_KEY`): a search per tracked person, uploads from
+   their channels in `channel`, every comment and reply, and new comments on videos from the
+   last 3 days.
+2. **Skip what is stored.** Items already saved are not labelled again; only their new comments are.
+3. **Label** through the Vercel AI Gateway (`AI_GATEWAY_API_KEY` locally; automatic on Vercel).
+   Each item: who it is about, tone toward each, summary, and its story (an existing one when it
+   is the same event or claim). Comments in batches of 50: tone and one of the six labels.
+   Items not really about anyone tracked are dropped. Rumours always start as `unverified`.
+4. **Save** through `ingest()`, so all the intake rules apply.
+
+Names: a news outlet keeps its name; a YouTube channel keeps it only with 1,000+ subscribers
+or when it is a tracked person's own channel. Everyone else is a scrambled id.
+
+Each run is logged in `collection_run`. The next run starts where the last *complete* run
+started, so a run cut short (time limit, a source down, no AI key) leaves no gap.
+
+```bash
+npm run daily -- --dry-run          # what would be collected; no AI calls, nothing saved
+npm run daily                       # collect, label, save
+npm run daily -- --sources=news --since=2026-11-25T00:00:00Z
+npm run test:daily                  # mock model, real database
+```
+
+Names are matched with case endings allowed (Хүрэлсүх, Хүрэлсүхийн, Хүрэлсүхэд). Put every
+common spelling in `person.aliases`, including initials (У.Хүрэлсүх) and Latin spellings.
+
 ## Deploy on Vercel
 
 - Set the variables from `.env.example`. Do not set `DEV_USER_ID` in production.
@@ -101,13 +132,9 @@ readings, which Facebook rarely shows. Texts shorter than five words are never f
 
 ## Not built yet
 
-- Collectors that fetch posts, news and comments and send them to `/api/ingest`. The intake,
-  storage and analysis are built; fetching from each platform is not. Only follower and
-  talking-about snapshots are collected so far.
-- Grouping by meaning. Intake groups by title and by matching text; the analysis run has to
-  supply the story for items worded differently.
-- Tone and the six comment labels are supplied by whoever sends the data. Nothing here
-  labels text by itself.
+- Collectors for Facebook, X and TikTok. YouTube and news sites are collected by the daily run.
+- Comments on news sites (only the articles are read).
+- News sites without an RSS feed (news.mn, gogo.mn, eagle.mn ...) need their own reader.
 - Screens for adding people, tenants and members (use SQL for now).
 - The remaining report tabs: timeline, who says what, account signals, sources.
 - Mongolian interface text.

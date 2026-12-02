@@ -1,0 +1,24 @@
+{
+  "tenant": { "slug": "president-2027", "name": "Ерөнхийлөгчийн сонгууль 2027" },
+  "_note": "Likely nominees per party. Common given names are listed only with their initial (Ж.Энхбаяр) so they do not match other people; a bare name is an alias only when distinctive. Check every Cyrillic spelling and initial before going live.",
+  "people": [
+    { "name_mn": "Г.Занданшатар", "name_en": "G. Zandanshatar", "party": "МАН", "likely": "nominee", "aliases": ["Занданшатар", "Zandanshatar"] },
+    { "name_mn": "С.Амарсайхан", "name_en": "S. Amarsaikhan", "party": "МАН", "likely": "alternative", "aliases": [] },
+    { "name_mn": "С.Бямбацогт", "name_en": "S. Byambatsogt", "party": "МАН", "likely": "alternative", "aliases": [] },
+    { "name_mn": "Ж.Энхбаяр", "name_en": "J. Enkhbayar", "party": "МАН", "likely": "alternative", "aliases": [] },
+    { "name_mn": "Б.Жавхлан", "name_en": "B. Javkhlan", "party": "МАН", "likely": "alternative", "aliases": [] },
+
+    { "name_mn": "Н.Алтанхуяг", "name_en": "N. Altankhuyag", "party": "АН", "likely": "nominee", "aliases": [] },
+    { "name_mn": "Л.Гантөмөр", "name_en": "L. Gantumur", "party": "АН", "likely": "alternative", "aliases": [] },
+    { "name_mn": "Д.Ганбат", "name_en": "D. Ganbat", "party": "АН", "likely": "alternative", "aliases": [] },
+    { "name_mn": "Б.Пүрэвдорж", "name_en": "B. Purevdorj", "party": "АН", "likely": "alternative", "aliases": [] },
+    { "name_mn": "О.Цогтгэрэл", "name_en": "O. Tsogtgerel", "party": "АН", "likely": "alternative", "aliases": [] },
+
+    { "name_mn": "Т.Доржханд", "name_en": "T. Dorjkhand", "party": "ХҮН", "likely": "nominee", "aliases": ["Доржханд", "Dorjkhand"] },
+
+    { "name_mn": "Б.Батбаатар", "name_en": "B. Batbaatar", "party": "ИЗНН", "likely": "nominee", "aliases": [] },
+    { "name_mn": "Я.Санжмятав", "name_en": "Ya. Sanjmyatav", "party": "ИЗНН", "likely": "alternative", "aliases": ["Санжмятав", "Sanjmyatav"] },
+    { "name_mn": "Д.Одхүү", "name_en": "D. Odkhuu", "party": "ИЗНН", "likely": "alternative", "aliases": [] },
+    { "name_mn": "Т.Ганболд", "name_en": "T. Ganbold", "party": "ИЗНН", "likely": "alternative", "aliases": [] }
+  ]
+}

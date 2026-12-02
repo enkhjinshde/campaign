@@ -32,6 +32,15 @@ const MIN = 60 * 1000;
 const now = Date.now();
 const lastBucket = Math.floor(now / (12 * HOUR)) * 12 * HOUR;
 
+// The seed empties every table first. Refuse when real people are in the database.
+const real = await client.query("select count(*)::int as n from person where name_en not like 'Candidate %'");
+if (real.rows[0].n > 0 && !process.argv.includes("--force")) {
+  console.error(`Refusing to seed: ${real.rows[0].n} real people are in the database and seeding deletes everything.`);
+  console.error("Run with --force only if you really want to wipe them.");
+  await client.end();
+  process.exit(1);
+}
+
 await client.query("begin");
 await client.query(
   `truncate analysis_run, advice_note, rumour, tracked_person, membership, tenant,
@@ -316,7 +325,7 @@ const tenants = [
 ];
 
 for (const t of tenants) {
-  const { rows } = await client.query("insert into tenant (slug, name) values ($1, $2) returning id", [t.slug, t.name]);
+  const { rows } = await client.query("insert into tenant (slug, name, collect) values ($1, $2, false) returning id", [t.slug, t.name]);
   const tenantId = rows[0].id;
   const subject = people[t.subject];
 

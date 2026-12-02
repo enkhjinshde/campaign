@@ -10,7 +10,10 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "node db/seed.mjs",
     "db:setup": "npm run db:migrate && npm run db:seed",
-    "test:isolation": "node tests/isolation.test.mjs"
+    "test:isolation": "node tests/isolation.test.mjs",
+    "daily": "tsx --env-file-if-exists=.env.local scripts/daily-run.ts",
+    "test:daily": "tsx --env-file-if-exists=.env.local --test tests/daily.test.ts",
+    "race:add": "node --env-file-if-exists=.env.local scripts/add-race.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
